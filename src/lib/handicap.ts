@@ -1,7 +1,9 @@
 import type { EffectiveDifferential, RoundWithCourse } from "@/lib/types";
 
-export function truncateOneDecimal(value: number) {
-  return Math.trunc(value * 10) / 10;
+// WHS rounds to the nearest tenth, with .5 rounded upwards. The toFixed step
+// removes floating-point noise so that e.g. 12.249999999 is treated as 12.25.
+export function roundOneDecimal(value: number) {
+  return Math.round(Number((value * 10).toFixed(6))) / 10;
 }
 
 export function computeDifferential(input: {
@@ -36,33 +38,29 @@ export function computeRoundDifferential(round: RoundWithCourse) {
     slope: round.course.slope_rating,
     adjustedGrossScore: round.score,
     courseRating: ratingForPlayedHoles(round),
-    pcc: round.pcc,
+    // A 9-hole score gets half of the day's playing conditions adjustment.
+    pcc: round.holes === 9 ? round.pcc / 2 : round.pcc,
   });
 }
 
-// The expected (average) 9-hole differential for a player at this handicap level.
-// Formula: half the current index plus a constant offset (1.197) that accounts for
-// the statistical relationship between 9-hole and 18-hole scoring variance.
-function expectedNineDifferential(handicapAtTime: number) {
-  return handicapAtTime / 2 + 1.197;
+// The expected 9-hole differential for a player with this Handicap Index. The USGA
+// doesn't publish the formula; this one reproduces its worked examples.
+function expectedNineDifferential(handicapIndex: number) {
+  return handicapIndex * 0.52 + 1.197;
 }
 
-// Converts a round into an 18-hole-equivalent effective differential.
+// Converts a round into an 18-hole differential.
 //
-// For 18-hole rounds this is just the raw differential.
-//
-// For 9-hole rounds we do NOT wait to pair with a second 9-hole round.
-// Instead, the raw 9-hole differential is combined with the expected 9-hole
-// differential for the player's current handicap to produce a single effective
-// value immediately. This lets each 9-hole round count on its own while still
-// producing a number on the same scale as an 18-hole differential.
-function toDifferential(round: RoundWithCourse, handicapAtTime: number) {
+// A 9-hole round is combined with the expected differential for the other nine,
+// so it counts on its own without waiting to be paired with a second one. Before
+// a player has an index there is nothing to base that expectation on, so we
+// approximate by assuming the unplayed nine matched the played one.
+function toDifferential(round: RoundWithCourse, handicapAtTime: number | null) {
   const actual = computeRoundDifferential(round);
-  if (round.holes === 9) {
-    return actual + expectedNineDifferential(handicapAtTime);
-  }
+  if (round.holes !== 9) return roundOneDecimal(actual);
 
-  return computeRoundDifferential(round);
+  const otherNine = handicapAtTime == null ? actual : expectedNineDifferential(handicapAtTime);
+  return roundOneDecimal(actual + otherNine);
 }
 
 // Processes rounds oldest-first, computing each round's effective differential
@@ -77,12 +75,12 @@ function evaluateRoundsChronological(rounds: RoundWithCourse[]) {
   });
 
   const effective: EffectiveDifferential[] = [];
-  const evaluated: Array<{ round: RoundWithCourse; handicapAtTime: number; effectiveValue: number }> = [];
+  const evaluated: Array<{ round: RoundWithCourse; handicapAtTime: number | null }> = [];
 
   for (const round of ordered) {
-    const handicapAtTime = computeHandicapIndexFromEffective(effective).index ?? 0;
+    const handicapAtTime = computeHandicapIndexFromEffective(effective).index;
     const effectiveValue = toDifferential(round, handicapAtTime);
-    evaluated.push({ round, handicapAtTime, effectiveValue });
+    evaluated.push({ round, handicapAtTime });
     effective.push({
       date: round.played_at,
       value: effectiveValue,
@@ -98,28 +96,46 @@ export function buildEffectiveDifferentials(rounds: RoundWithCourse[]): Effectiv
   return evaluateRoundsChronological(rounds).effective;
 }
 
+// How many of the lowest differentials count, and the adjustment applied, for a
+// scoring record of this size (Rules of Handicapping 5.2).
+function countingRule(differentials: number) {
+  if (differentials <= 3) return { best: 1, adjustment: -2 };
+  if (differentials === 4) return { best: 1, adjustment: -1 };
+  if (differentials === 5) return { best: 1, adjustment: 0 };
+  if (differentials === 6) return { best: 2, adjustment: -1 };
+  if (differentials <= 8) return { best: 2, adjustment: 0 };
+  if (differentials <= 11) return { best: 3, adjustment: 0 };
+  if (differentials <= 14) return { best: 4, adjustment: 0 };
+  if (differentials <= 16) return { best: 5, adjustment: 0 };
+  if (differentials <= 18) return { best: 6, adjustment: 0 };
+  if (differentials === 19) return { best: 7, adjustment: 0 };
+  return { best: 8, adjustment: 0 };
+}
+
+function countingDifferentials(effective: EffectiveDifferential[]) {
+  const last20 = effective.slice(-20);
+  const { best, adjustment } = countingRule(last20.length);
+  const counting = [...last20].sort((a, b) => a.value - b.value).slice(0, best);
+  return { counting, adjustment };
+}
+
 export function computeHandicapIndexFromEffective(effective: EffectiveDifferential[]) {
-  if (effective.length === 0) {
+  // An index needs 54 holes, in any mix of 9 and 18 hole rounds.
+  const holes = effective.reduce((sum, d) => sum + (d.source === "18" ? 18 : 9), 0);
+  if (holes < 54) {
     return {
       index: null,
       provisional: false,
       message: "Not enough rounds yet",
-      effectiveCount: 0,
+      effectiveCount: effective.length,
     };
   }
 
-  const last20 = [...effective].slice(-20);
-  const bestCount = Math.min(8, last20.length);
-  const best = [...last20]
-    .sort((a, b) => a.value - b.value)
-    .slice(0, bestCount)
-    .map((x) => x.value);
-
-  const avg = best.reduce((acc, v) => acc + v, 0) / best.length;
-  const index = truncateOneDecimal(avg * 0.96);
+  const { counting, adjustment } = countingDifferentials(effective);
+  const avg = counting.reduce((sum, d) => sum + d.value, 0) / counting.length;
 
   return {
-    index,
+    index: roundOneDecimal(avg + adjustment),
     provisional: effective.length < 8,
     message: effective.length < 8 ? "Not enough rounds yet" : null,
     effectiveCount: effective.length,
@@ -128,17 +144,9 @@ export function computeHandicapIndexFromEffective(effective: EffectiveDifferenti
 
 export function getUsedRoundIdsForCurrentIndex(rounds: RoundWithCourse[]) {
   const effective = buildEffectiveDifferentials(rounds);
-  const last20 = [...effective].slice(-20);
-  const bestCount = Math.min(8, last20.length);
-  const best = [...last20].sort((a, b) => a.value - b.value).slice(0, bestCount);
+  if (computeHandicapIndexFromEffective(effective).index == null) return new Set<string>();
 
-  const ids = new Set<string>();
-  for (const entry of best) {
-    for (const roundId of entry.roundIds) {
-      ids.add(roundId);
-    }
-  }
-  return ids;
+  return new Set(countingDifferentials(effective).counting.flatMap((d) => d.roundIds));
 }
 
 export function computeCurrentHandicap(rounds: RoundWithCourse[]) {
@@ -184,7 +192,7 @@ export function computeConsistencyStats(rounds: RoundWithCourse[]) {
   const last20 = [...effective].slice(-20);
   const values = last20.map((d) => d.value);
 
-  const diffStdDev = values.length >= 2 ? truncateOneDecimal(sampleStdDev(values)) : null;
+  const diffStdDev = values.length >= 2 ? roundOneDecimal(sampleStdDev(values)) : null;
 
   const { index: currentIndex } = computeHandicapIndexFromEffective(effective);
   const underHandicapRate =
@@ -199,10 +207,13 @@ export function computeRecentStats(rounds: RoundWithCourse[]) {
   const evaluated = evaluateRoundsChronological(rounds).evaluated;
   const adjustedScoreByRoundId = new Map<string, number>();
   for (const item of evaluated) {
-    const adjustedScore =
-      item.round.holes === 9
-        ? item.round.score + parForPlayedHoles(item.round) + expectedNineDifferential(item.handicapAtTime)
-        : item.round.score;
+    let adjustedScore = item.round.score;
+    if (item.round.holes === 9) {
+      adjustedScore +=
+        item.handicapAtTime == null
+          ? item.round.score
+          : parForPlayedHoles(item.round) + expectedNineDifferential(item.handicapAtTime);
+    }
     adjustedScoreByRoundId.set(item.round.id, adjustedScore);
   }
 

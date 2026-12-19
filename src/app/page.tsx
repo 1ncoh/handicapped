@@ -118,7 +118,9 @@ export default function HomePage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {players.map((player) => {
               const d = dashboards[player.id as PlayerId];
+              // A low index only means something once the record holds 20 scores.
               const indexValues = (d?.indexSeries ?? [])
+                .filter((p) => p.effectiveCount >= 20)
                 .map((p) => p.index)
                 .filter((v): v is number => v != null);
               const lowestIndex = indexValues.length ? Math.min(...indexValues) : null;
