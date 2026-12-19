@@ -27,11 +27,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${spaceGrotesk.variable} ${sourceSans.variable} antialiased`}>
-        <nav className="sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur-sm">
+        <nav className="sticky top-0 z-40 border-b border-zinc-200 bg-white">
           <div className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-3 md:px-8">
             <Link
               href="/"
-              className="mr-4 font-bold tracking-tight text-zinc-900 transition-colors hover:text-lime-800"
+              className="mr-4 font-bold tracking-tight text-zinc-900 transition-colors hover:text-emerald-800"
             >
               handicapped
             </Link>

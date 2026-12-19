@@ -70,7 +70,7 @@ export function HomeComparisonChart({ data }: { data: Point[] }) {
             }
           />
           <Legend />
-          <Line type="monotone" dataKey="randall" name="Randall" stroke="#3f6212" strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="randall" name="Randall" stroke="#065f46" strokeWidth={2} dot={false} />
           <Line type="monotone" dataKey="jaden" name="Jaden" stroke="#1d4ed8" strokeWidth={2} dot={false} />
         </LineChart>
       </ResponsiveContainer>

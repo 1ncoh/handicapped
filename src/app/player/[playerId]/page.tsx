@@ -29,7 +29,7 @@ type ChartMetric =
   | "pcc";
 
 const CHART_OPTIONS: Array<{ value: ChartMetric; label: string; color: string }> = [
-  { value: "index", label: "Handicap Index", color: "#3f6212" },
+  { value: "index", label: "Handicap Index", color: "#065f46" },
   { value: "differential", label: "Differential", color: "#1d4ed8" },
   { value: "score", label: "Score", color: "#b45309" },
   { value: "putts", label: "Putts / hole", color: "#475569" },
@@ -125,7 +125,7 @@ export default function PlayerDashboardPage() {
     <main className="mx-auto min-h-screen max-w-6xl px-4 py-8 md:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link href="/" className="text-sm text-lime-800 underline">
+          <Link href="/" className="text-sm text-emerald-800 underline">
             ← Home
           </Link>
           <h1 className="mt-1 text-3xl font-bold text-zinc-900">{dashboard?.player.name ?? "Player dashboard"}</h1>

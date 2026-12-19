@@ -265,7 +265,7 @@ export function RoundFormDialog({
               <div
                 className={`mt-1 text-xs font-medium ${
                   scoreToPar < 0
-                    ? "text-lime-700"
+                    ? "text-emerald-700"
                     : scoreToPar === 0
                       ? "text-zinc-500"
                       : "text-red-600"
@@ -364,7 +364,7 @@ export function RoundFormDialog({
             <Label htmlFor="notes">Notes</Label>
             <textarea
               id="notes"
-              className="w-full rounded-md border border-zinc-300 p-2 text-sm outline-none ring-lime-700 focus:ring-2"
+              className="w-full rounded-md border border-zinc-300 p-2 text-sm outline-none ring-emerald-700 focus:ring-2"
               rows={2}
               value={form.notes}
               onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
