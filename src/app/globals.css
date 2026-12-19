@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f6ef;
-  --foreground: #14150f;
-  --card: #fffef8;
+  --background: #f7f7f8;
+  --foreground: #18181b;
+  --card: #ffffff;
 }
 
 @theme inline {
@@ -18,10 +18,7 @@
 }
 
 body {
-  background:
-    radial-gradient(circle at 15% 10%, #e2f4cf 0%, transparent 33%),
-    radial-gradient(circle at 85% 4%, #f5ebc8 0%, transparent 36%),
-    var(--background);
+  background: var(--background);
   color: var(--foreground);
   font-family: var(--font-source-sans), sans-serif;
   min-height: 100vh;

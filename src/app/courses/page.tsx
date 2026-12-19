@@ -54,7 +54,7 @@ export default function CoursesPage() {
     <main className="mx-auto min-h-screen max-w-6xl px-4 py-8 md:px-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link href="/" className="text-sm text-lime-800 underline">
+          <Link href="/" className="text-sm text-emerald-800 underline">
             Back home
           </Link>
           <h1 className="text-3xl font-bold">Courses</h1>

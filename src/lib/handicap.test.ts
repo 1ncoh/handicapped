@@ -5,7 +5,8 @@ import {
   computeHandicapIndexFromEffective,
   computeIndexSeries,
   computeRecentStats,
-  truncateOneDecimal,
+  getUsedRoundIdsForCurrentIndex,
+  roundOneDecimal,
 } from "@/lib/handicap";
 import type { RoundWithCourse } from "@/lib/types";
 
@@ -41,9 +42,57 @@ function makeRound(partial: Partial<RoundWithCourse>): RoundWithCourse {
 }
 
 describe("handicap", () => {
-  it("truncates to one decimal", () => {
-    expect(truncateOneDecimal(12.39)).toBe(12.3);
-    expect(truncateOneDecimal(12.31)).toBe(12.3);
+  const differentials = (values: number[]) =>
+    values.map((value, i) => ({
+      date: "2026-01-01",
+      value,
+      source: "18" as const,
+      roundIds: [String(i)],
+    }));
+
+  it("rounds to the nearest tenth, with .5 upwards", () => {
+    expect(roundOneDecimal(12.34)).toBe(12.3);
+    expect(roundOneDecimal(12.35)).toBe(12.4);
+    expect(roundOneDecimal(-1.45)).toBe(-1.4);
+  });
+
+  it.each([
+    [3, 8], // lowest 1, -2
+    [4, 9], // lowest 1, -1
+    [5, 10], // lowest 1
+    [6, 9.5], // lowest 2, -1
+    [8, 10.5], // lowest 2
+    [9, 11], // lowest 3
+    [12, 11.5], // lowest 4
+    [15, 12], // lowest 5
+    [17, 12.5], // lowest 6
+    [19, 13], // lowest 7
+    [20, 13.5], // lowest 8
+  ])("applies the table for %i differentials", (count, expected) => {
+    const values = Array.from({ length: count }, (_, i) => 10 + i);
+    expect(computeHandicapIndexFromEffective(differentials(values)).index).toBe(expected);
+  });
+
+  it("gives no index before 54 holes", () => {
+    const rounds = [
+      makeRound({ id: "a", played_at: "2026-01-01" }),
+      makeRound({ id: "b", played_at: "2026-01-02" }),
+    ];
+    expect(computeIndexSeries(rounds).map((p) => p.index)).toEqual([null, null]);
+    expect(getUsedRoundIdsForCurrentIndex(rounds).size).toBe(0);
+  });
+
+  it("matches the USGA 9-hole example (14.0 index, 7.2 nine, 15.7 total)", () => {
+    // Three 18-hole differentials of 16.0 give an index of 14.0.
+    const course = (course_rating: number) =>
+      ({ course_rating, slope_rating: 113, par: 72 }) as RoundWithCourse["course"];
+    const rounds = [
+      ...[1, 2, 3].map((d) =>
+        makeRound({ score: 88, played_at: `2026-01-0${d}`, course: course(72) }),
+      ),
+      makeRound({ holes: 9, score: 41, played_at: "2026-01-04", course: course(67.6) }),
+    ];
+    expect(buildEffectiveDifferentials(rounds)[3].value).toBe(15.7);
   });
 
   it("keeps each 9-hole round as its own converted effective differential", () => {
@@ -79,8 +128,8 @@ describe("handicap", () => {
 
     const effective = buildEffectiveDifferentials(rounds);
     expect(effective).toHaveLength(2);
-    expect(effective[0].value).toBeCloseTo(9.67, 2);
-    expect(effective[1].value).toBeCloseTo(16.16, 2);
+    expect(effective[0].value).toBe(17);
+    expect(effective[1].value).toBe(20.7);
   });
 
   it("uses best 8 of last 20 effective differentials", () => {
@@ -92,7 +141,7 @@ describe("handicap", () => {
     }));
 
     const result = computeHandicapIndexFromEffective(effective);
-    expect(result.index).toBe(9.1);
+    expect(result.index).toBe(9.5);
   });
 
   it("builds index series over time", () => {
@@ -105,7 +154,8 @@ describe("handicap", () => {
 
     const series = computeIndexSeries(rounds);
     expect(series).toHaveLength(4);
-    expect(series[0].index).not.toBeNull();
+    expect(series[1].index).toBeNull();
+    expect(series[2].index).not.toBeNull();
     expect(series[3].effectiveCount).toBe(4);
   });
 
@@ -122,6 +172,6 @@ describe("handicap", () => {
     ];
 
     const stats = computeRecentStats(rounds);
-    expect(stats.avgScore).toBeCloseTo(90.1485, 3);
+    expect(stats.avgScore).toBeCloseTo(90, 3);
   });
 });

@@ -39,7 +39,7 @@ export function IndexLineChart({ data, tiny = false }: { data: Point[]; tiny?: b
           <Line
             type="monotone"
             dataKey="index"
-            stroke="#3f6212"
+            stroke="#065f46"
             strokeWidth={2}
             dot={!tiny}
             activeDot={{ r: 4 }}

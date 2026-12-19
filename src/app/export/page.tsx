@@ -101,7 +101,7 @@ export default function ExportPage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
-      <Link href="/" className="text-sm text-lime-800 underline">
+      <Link href="/" className="text-sm text-emerald-800 underline">
         Back home
       </Link>
       <Card className="mt-4">

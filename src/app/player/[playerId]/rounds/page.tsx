@@ -117,7 +117,7 @@ export default function PlayerRoundsPage() {
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link href={`/player/${playerId}`} className="text-sm text-lime-800 underline">
+          <Link href={`/player/${playerId}`} className="text-sm text-emerald-800 underline">
             ← Dashboard
           </Link>
           <h1 className="text-3xl font-bold">{title}</h1>
@@ -183,7 +183,7 @@ export default function PlayerRoundsPage() {
                       </TableCell>
                       <TableCell>
                         {usedRoundIds.has(round.id) ? (
-                          <Badge className="bg-blue-100 text-blue-800">Yes</Badge>
+                          <Badge>Yes</Badge>
                         ) : (
                           "-"
                         )}
